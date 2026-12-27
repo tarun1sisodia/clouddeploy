@@ -1,0 +1,26 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - name: Validate compose file
+        env:
+          MONGO_ROOT_USER: admin
+          MONGO_ROOT_PASSWORD: ci-only-password
+          MONGO_APP_USER: clouddeploy_app
+          MONGO_APP_PASSWORD: ci-only-password
+        run: docker compose config > /dev/null
+      - name: Build Docker image tagged with commit SHA
+        run: docker build -t clouddeploy:${{ github.sha }} .
