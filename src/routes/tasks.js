@@ -22,8 +22,10 @@ router.post('/', async (req, res, next) => {
 router.get('/', async (req, res, next) => {
   try {
     const filter = {};
-    if (req.query.status) filter.status = req.query.status;
-    const limit = Math.min(Number(req.query.limit) || 50, 100);
+    if (typeof req.query.status === 'string' && req.query.status) {
+      filter.status = req.query.status;
+    }
+    const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 100);
     const tasks = await Task.find(filter).sort({ createdAt: -1 }).limit(limit);
     res.json({ count: tasks.length, tasks });
   } catch (err) { next(err); }

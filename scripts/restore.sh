@@ -5,6 +5,10 @@ if [ -z "${1:-}" ]; then
   echo "Usage: ./scripts/restore.sh backups/clouddeploy-YYYYMMDD-HHMMSS.archive"
   exit 1
 fi
+if [ ! -f "$1" ]; then
+  echo "Archive not found: $1" >&2
+  exit 1
+fi
 set -a
 [ -f .env ] && . ./.env
 set +a

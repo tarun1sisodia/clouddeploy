@@ -79,3 +79,17 @@ test('unknown route and invalid id', async () => {
   assert.equal((await fetch(`${base}/nope`)).status, 404);
   assert.equal((await fetch(`${base}/api/tasks/not-an-id`)).status, 400);
 });
+
+test('status query ignores non-string operator injection', async () => {
+  await fetch(`${base}/api/tasks`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title: 'Query safety test', status: 'todo' })
+  });
+  const res = await fetch(`${base}/api/tasks?status[$ne]=done`);
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.count, 1);
+  // Clean up created task
+  await fetch(`${base}/api/tasks/${body.tasks[0]._id}`, { method: 'DELETE' });
+});

@@ -1,10 +1,14 @@
 # AWS deployment — CloudDeploy
 
-The assessment says not to incur paid cloud charges, and allows local Docker plus detailed AWS instructions. This is that document: the exact steps I would run on AWS, in order. Nothing here was deployed to a paid account for this submission.
+The assessment says not to incur paid cloud charges. Initially this project was built for local Docker plus detailed AWS instructions. After earning $100 in free AWS Explore credits, the backend + Docker + Nginx stack was deployed live to an AWS EC2 instance (`http://3.238.35.65/`) without out-of-pocket charges.
+
+Status in this submission:
+- **Live on EC2**: Ubuntu 24.04 `t3.small` instance, security group (`22` restricted to single `/32` IP, `80` public, `3000` & `27017` closed), Docker Compose (`app` + `mongo`), and Nginx reverse proxy on port 80 (`server_name _`).
+- **Documented (not provisioned)**: IAM instance role, S3 backup bucket, CloudWatch log group/alarms, and Certbot HTTPS (no custom domain is attached).
 
 ## 1. EC2 instance
 
-- AMI: Ubuntu Server 24.04 LTS, instance type `t3.micro` (enough for one Node container + MongoDB for an intern-scale app; scale up when CPU/memory alarms say so).
+- AMI: Ubuntu Server 24.04 LTS, instance type `t3.small` (2 vCPU, 2 GiB RAM — chosen over `t3.micro` so Node + MongoDB + Docker build have enough memory headroom).
 - Key pair for SSH. Never enable password SSH login.
 - Storage: 20 GB gp3 root volume. MongoDB data lives in a Docker volume on this disk; backups go to S3, so the disk is not the only copy.
 

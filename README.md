@@ -2,9 +2,12 @@
 
 Backend Deployment & Infrastructure Management — NEXU Technologies Backend & DevOps Intern assessment.
 
-Node.js + Express + MongoDB CRUD API, containerised with Docker, tested in GitHub Actions CI, fronted by Nginx, with documented AWS EC2 / S3 / IAM / CloudWatch deployment, MongoDB backup/restore, rollback, and failure recovery.
+Node.js + Express + MongoDB CRUD API, containerised with Docker, tested in GitHub Actions CI, fronted by Nginx, and deployed on AWS EC2 (`http://3.238.35.65/`) using free AWS Explore credits, with full EC2 / S3 / IAM / CloudWatch documentation, MongoDB backup/restore, rollback, and failure recovery.
 
-No paid cloud was used, as instructed. The app is demonstrated locally with Docker, and the full AWS deployment is documented step by step in [docs/aws-deployment.md](docs/aws-deployment.md).
+- **Live API**: http://3.238.35.65/
+- **Live Health Check**: http://3.238.35.65/health
+
+Initially built for local Docker + AWS documentation so no paid cloud charges were incurred. After earning $100 in free AWS Explore credits, the app was deployed live to an EC2 Ubuntu instance without out-of-pocket charges. Full AWS steps (including documented S3, IAM, CloudWatch, and Certbot SSL setup) are in [docs/aws-deployment.md](docs/aws-deployment.md).
 
 ## Architecture
 
@@ -114,7 +117,15 @@ sudo certbot --nginx -d your-domain.com   # HTTPS, auto-renewing
 
 ## AWS
 
-Full step-by-step: [docs/aws-deployment.md](docs/aws-deployment.md). Summary: EC2 Ubuntu instance, security group with 22 only from my IP and 80/443 public (3000 and 27017 closed), Docker enabled at boot + `restart: unless-stopped` for reboot recovery, IAM role attached to the instance (no access keys in code) with least-privilege S3 + CloudWatch Logs permissions, private versioned S3 bucket for backups, CloudWatch log group and alarms.
+Full step-by-step: [docs/aws-deployment.md](docs/aws-deployment.md).
+
+What is **live on AWS** right now (via free AWS Explore credits):
+- EC2 `t3.small` (Ubuntu Server 24.04 LTS) running Docker Compose (`clouddeploy-app` + `clouddeploy-mongo`) and Nginx on port 80 (`http://3.238.35.65/`).
+- Security group `clouddeploy-sg`: SSH (22) restricted to a single `/32` IP, HTTP (80) open to `0.0.0.0/0`, ports 3000 and 27017 closed.
+- Docker enabled at boot + `restart: unless-stopped` for reboot recovery.
+
+What is **documented** in [docs/aws-deployment.md](docs/aws-deployment.md) (not provisioned for the assessment):
+- IAM role with least-privilege S3 + CloudWatch Logs policy, private versioned S3 bucket for backups, CloudWatch log group/alarms, and Certbot HTTPS (no custom domain attached).
 
 ## Backup and restore
 
@@ -142,4 +153,10 @@ Backup uses `mongodump --archive` with the root user; restore uses `mongorestore
 
 ## Screenshots
 
-In `screenshots/`: compose up, health + CRUD, CI green, backup/restore, failure and recovery.
+In `screenshots/`:
+- `01-compose-up.png` — `docker compose ps` (both containers healthy) and JSON application logs
+- `02-health-crud.png` — local `/health` 200 and full CRUD smoke test (`smoke-test.sh`)
+- `03-ci-green.png` — GitHub Actions CI green run (`test-and-build`)
+- `04-backup-restore.png` — `backup.sh`, data deletion, empty check, and `restore.sh` proof
+- `05-failure-recovery.png` — MongoDB stopped (`/health` 503 degraded) and restarted (200 ok)
+- `06-ec2-live.png` — live AWS EC2 + Nginx reverse proxy responses (`http://3.238.35.65/`)
