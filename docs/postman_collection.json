@@ -1,12 +1,277 @@
 {
-  "info": { "name": "CloudDeploy API", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json" },
-  "variable": [{ "key": "baseUrl", "value": "http://localhost:3000" }, { "key": "taskId", "value": "" }],
+  "info": {
+    "name": "CloudDeploy API - NEXU Assessment",
+    "description": "Import and run top to bottom. Folder 1 = localhost Docker, Folder 2 = live AWS EC2. Create task auto-saves taskId for Get/Update/Delete.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "taskId",
+      "value": ""
+    }
+  ],
   "item": [
-    { "name": "Health", "request": { "method": "GET", "url": "{{baseUrl}}/health" } },
-    { "name": "Create task", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"title\":\"Deploy CloudDeploy\",\"description\":\"First task\",\"status\":\"todo\"}" }, "url": "{{baseUrl}}/api/tasks" } },
-    { "name": "List tasks", "request": { "method": "GET", "url": "{{baseUrl}}/api/tasks" } },
-    { "name": "Get task", "request": { "method": "GET", "url": "{{baseUrl}}/api/tasks/{{taskId}}" } },
-    { "name": "Update task", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"status\":\"done\"}" }, "url": "{{baseUrl}}/api/tasks/{{taskId}}" } },
-    { "name": "Delete task", "request": { "method": "DELETE", "url": "{{baseUrl}}/api/tasks/{{taskId}}" } }
+    {
+      "name": "1. Localhost (Docker)",
+      "item": [
+        {
+          "name": "0. API index",
+          "request": {
+            "method": "GET",
+            "url": "http://localhost:3000/",
+            "description": "Returns API endpoints index."
+          }
+        },
+        {
+          "name": "1. Health check",
+          "request": {
+            "method": "GET",
+            "url": "http://localhost:3000/health",
+            "description": "200 only when MongoDB is connected, else 503 degraded."
+          }
+        },
+        {
+          "name": "2. Create task",
+          "request": {
+            "method": "POST",
+            "url": "http://localhost:3000/api/tasks",
+            "description": "Creates a task. The returned _id is auto-saved to the taskId variable.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Deploy CloudDeploy\",\n  \"description\": \"Created from Postman\",\n  \"status\": \"todo\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json();",
+                  "if (data._id) { pm.collectionVariables.set('taskId', data._id); console.log('taskId saved:', data._id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. List tasks",
+          "request": {
+            "method": "GET",
+            "url": "http://localhost:3000/api/tasks",
+            "description": "All tasks, newest first. Try ?status=done"
+          }
+        },
+        {
+          "name": "4. Get task by id",
+          "request": {
+            "method": "GET",
+            "url": "http://localhost:3000/api/tasks/{{taskId}}"
+          }
+        },
+        {
+          "name": "5. Update task to done",
+          "request": {
+            "method": "PUT",
+            "url": "http://localhost:3000/api/tasks/{{taskId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"done\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "6. Validation error (400 demo)",
+          "request": {
+            "method": "POST",
+            "url": "http://localhost:3000/api/tasks",
+            "description": "Demo: missing title + invalid status returns 400.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"wrong\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "7. Delete task",
+          "request": {
+            "method": "DELETE",
+            "url": "http://localhost:3000/api/tasks/{{taskId}}"
+          }
+        },
+        {
+          "name": "8. Verify deleted (404 demo)",
+          "request": {
+            "method": "GET",
+            "url": "http://localhost:3000/api/tasks/{{taskId}}",
+            "description": "Confirms deleted task returns 404."
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Live AWS EC2",
+      "item": [
+        {
+          "name": "0. API index",
+          "request": {
+            "method": "GET",
+            "url": "http://3.238.35.65/",
+            "description": "Returns API endpoints index."
+          }
+        },
+        {
+          "name": "1. Health check",
+          "request": {
+            "method": "GET",
+            "url": "http://3.238.35.65/health",
+            "description": "200 only when MongoDB is connected, else 503 degraded."
+          }
+        },
+        {
+          "name": "2. Create task",
+          "request": {
+            "method": "POST",
+            "url": "http://3.238.35.65/api/tasks",
+            "description": "Creates a task. The returned _id is auto-saved to the taskId variable.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Deploy CloudDeploy\",\n  \"description\": \"Created from Postman\",\n  \"status\": \"todo\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json();",
+                  "if (data._id) { pm.collectionVariables.set('taskId', data._id); console.log('taskId saved:', data._id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. List tasks",
+          "request": {
+            "method": "GET",
+            "url": "http://3.238.35.65/api/tasks",
+            "description": "All tasks, newest first. Try ?status=done"
+          }
+        },
+        {
+          "name": "4. Get task by id",
+          "request": {
+            "method": "GET",
+            "url": "http://3.238.35.65/api/tasks/{{taskId}}"
+          }
+        },
+        {
+          "name": "5. Update task to done",
+          "request": {
+            "method": "PUT",
+            "url": "http://3.238.35.65/api/tasks/{{taskId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"done\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "6. Validation error (400 demo)",
+          "request": {
+            "method": "POST",
+            "url": "http://3.238.35.65/api/tasks",
+            "description": "Demo: missing title + invalid status returns 400.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"wrong\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "7. Delete task",
+          "request": {
+            "method": "DELETE",
+            "url": "http://3.238.35.65/api/tasks/{{taskId}}"
+          }
+        },
+        {
+          "name": "8. Verify deleted (404 demo)",
+          "request": {
+            "method": "GET",
+            "url": "http://3.238.35.65/api/tasks/{{taskId}}",
+            "description": "Confirms deleted task returns 404."
+          }
+        }
+      ]
+    }
   ]
 }
