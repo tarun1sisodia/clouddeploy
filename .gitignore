@@ -1,0 +1,7 @@
+node_modules/
+.env
+backups/
+*.archive
+.deployed-tag
+.previous-tag
+npm-debug.log
