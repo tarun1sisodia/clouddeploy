@@ -2,9 +2,13 @@
 
 The assessment says not to incur paid cloud charges. Initially this project was built for local Docker plus detailed AWS instructions. After earning $100 in free AWS Explore credits, the backend + Docker + Nginx stack was deployed live to an AWS EC2 instance (`http://3.238.35.65/`) without out-of-pocket charges.
 
-Status in this submission:
-- **Live on EC2**: Ubuntu 24.04 `t3.small` instance, security group (`22` restricted to single `/32` IP, `80` public, `3000` & `27017` closed), Docker Compose (`app` + `mongo`), and Nginx reverse proxy on port 80 (`server_name _`).
-- **Documented (not provisioned)**: IAM instance role, S3 backup bucket, CloudWatch log group/alarms, and Certbot HTTPS (no custom domain is attached).
+Status in this submission (provisioned on AWS via free AWS Explore credits):
+- **EC2 & Nginx**: Ubuntu 24.04 `t3.small` instance, security group `clouddeploy-sg` (`22` restricted to single `/32` IP, `80` public, `3000` & `27017` closed), Docker Compose (`app` + `mongo`), and Nginx reverse proxy on port 80 (`server_name _`) serving `http://3.238.35.65/`.
+- **IAM**: Instance role `clouddeploy-ec2-role` attached to the EC2 instance.
+- **S3**: Private bucket `clouddeploy-backups-tarun1sisodia` for MongoDB backup archives.
+- **CloudWatch**: Log group `/clouddeploy/app` and alarm `clouddeploy-status-check`.
+- **Reboot recovery**: Verified on 27 Dec 2026 — after rebooting the EC2 instance, containers came back automatically (`uptimeSeconds` dropped from `5571` to `45`, `/health` returned `200 ok`).
+- **HTTPS**: No custom domain is attached, so Certbot SSL steps below apply when a domain is configured.
 
 ## 1. EC2 instance
 
@@ -24,11 +28,11 @@ Status in this submission:
 
 Default-deny is the point: only three doors exist, and one of them is locked to a single IP.
 
-## 3. IAM role (no access keys in code)
+## 3. IAM role (`clouddeploy-ec2-role`, no access keys in code)
 
-Create an IAM role for EC2 and attach it to the instance. The app and scripts get temporary credentials from the instance metadata service — no access keys in `.env`, git, or the image.
+Create IAM role `clouddeploy-ec2-role` for EC2 and attach it to the instance. The app and scripts get temporary credentials from the instance metadata service — no access keys in `.env`, git, or the image.
 
-Least-privilege policy: only this bucket, only these actions, only this log group.
+Least-privilege policy: only bucket `clouddeploy-backups-tarun1sisodia`, only these actions, only log group `/clouddeploy/app`.
 
 ```json
 {
@@ -38,8 +42,8 @@ Least-privilege policy: only this bucket, only these actions, only this log grou
       "Effect": "Allow",
       "Action": ["s3:PutObject", "s3:GetObject", "s3:ListBucket"],
       "Resource": [
-        "arn:aws:s3:::clouddeploy-backups-<account-id>",
-        "arn:aws:s3:::clouddeploy-backups-<account-id>/*"
+        "arn:aws:s3:::clouddeploy-backups-tarun1sisodia",
+        "arn:aws:s3:::clouddeploy-backups-tarun1sisodia/*"
       ]
     },
     {
@@ -53,9 +57,9 @@ Least-privilege policy: only this bucket, only these actions, only this log grou
 
 No `AdministratorAccess`, no `s3:*` on `*`. If the server is compromised, the blast radius is one backup bucket and one log group.
 
-## 4. S3 bucket for backups
+## 4. S3 bucket for backups (`clouddeploy-backups-tarun1sisodia`)
 
-- Name: `clouddeploy-backups-<account-id>`, same region as EC2.
+- Name: `clouddeploy-backups-tarun1sisodia`, same region as EC2.
 - Block all public access: ON. Default encryption: SSE-S3 (or SSE-KMS if the org requires it).
 - Versioning: ON — an overwritten or corrupted backup does not destroy the previous one.
 - Lifecycle rule: move archives older than 30 days to S3 Glacier Instant Retrieval, delete after 90 days. Backups are insurance, not a data lake.
@@ -64,7 +68,7 @@ Upload after each backup:
 
 ```bash
 ./scripts/backup.sh
-aws s3 cp backups/ s3://clouddeploy-backups-<account-id>/ --recursive --exclude "*" --include "*.archive"
+aws s3 cp backups/ s3://clouddeploy-backups-tarun1sisodia/ --recursive --exclude "*" --include "*.archive"
 ```
 
 Restore path: download the archive from S3, run `./scripts/restore.sh <archive>`, verify with `/health` and a task list call.
@@ -104,12 +108,12 @@ Three layers, each covering a different failure:
 2. `restart: unless-stopped` in compose — both containers come back after reboot or crash, unless a human stopped them on purpose.
 3. App handles `SIGTERM` gracefully — on stop/deploy it finishes in-flight requests and closes the MongoDB connection instead of dying mid-request.
 
-Verify, do not assume: `sudo reboot`, wait, `curl https://your-domain.com/health`.
+Verified on 27 Dec 2026: rebooted the EC2 instance, waited, checked `http://3.238.35.65/health` — `uptimeSeconds` dropped from `5571` to `45` and `/health` returned `200` (`{"status":"ok","db":"connected"}`).
 
 ## 7. CloudWatch logging and alarms
 
-- Logs: the app writes one JSON line per request to stdout. On EC2, Docker's `awslogs` driver ships container stdout to the `/clouddeploy/app` log group, or the CloudWatch agent tails the json-file logs. JSON logs mean CloudWatch Logs Insights can filter `status >= 500` or one `requestId` across the whole incident.
-- Alarms: CPU > 80% for 10 minutes, instance status check failed, and a health alarm — a small cron on the instance (or Route 53 health check on `https://your-domain.com/health`) that alarms when `/health` is not 200. The health alarm is the one that pages a human; CPU alone does not mean the API is down.
+- Logs: the app writes one JSON line per request to stdout. Log group `/clouddeploy/app` is created in CloudWatch; on EC2, Docker's `awslogs` driver or the CloudWatch agent ships container stdout there. JSON logs mean CloudWatch Logs Insights can filter `status >= 500` or one `requestId` across the whole incident.
+- Alarms: alarm `clouddeploy-status-check` is configured in CloudWatch; alongside status checks and CPU alarms, a `/health` endpoint check pages on actual API downtime rather than CPU alone.
 - Local log rotation is already set in compose (`10m x 3`) so logs can never fill the disk — a full disk is a classic silent killer of MongoDB.
 
 ## 8. Server security checklist

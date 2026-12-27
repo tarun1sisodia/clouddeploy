@@ -7,7 +7,7 @@ Node.js + Express + MongoDB CRUD API, containerised with Docker, tested in GitHu
 - **Live API**: http://3.238.35.65/
 - **Live Health Check**: http://3.238.35.65/health
 
-Initially built for local Docker + AWS documentation so no paid cloud charges were incurred. After earning $100 in free AWS Explore credits, the app was deployed live to an EC2 Ubuntu instance without out-of-pocket charges. Full AWS steps (including documented S3, IAM, CloudWatch, and Certbot SSL setup) are in [docs/aws-deployment.md](docs/aws-deployment.md).
+The app was deployed live to an EC2 Ubuntu instance without out-of-pocket charges. Full AWS steps (including documented S3, IAM, CloudWatch, and Certbot SSL setup) are in [docs/aws-deployment.md](docs/aws-deployment.md).
 
 ## Architecture
 
@@ -119,13 +119,14 @@ sudo certbot --nginx -d your-domain.com   # HTTPS, auto-renewing
 
 Full step-by-step: [docs/aws-deployment.md](docs/aws-deployment.md).
 
-What is **live on AWS** right now (via free AWS Explore credits):
+Live AWS setup (running via free AWS Explore credits):
 - EC2 `t3.small` (Ubuntu Server 24.04 LTS) running Docker Compose (`clouddeploy-app` + `clouddeploy-mongo`) and Nginx on port 80 (`http://3.238.35.65/`).
 - Security group `clouddeploy-sg`: SSH (22) restricted to a single `/32` IP, HTTP (80) open to `0.0.0.0/0`, ports 3000 and 27017 closed.
-- Docker enabled at boot + `restart: unless-stopped` for reboot recovery.
-
-What is **documented** in [docs/aws-deployment.md](docs/aws-deployment.md) (not provisioned for the assessment):
-- IAM role with least-privilege S3 + CloudWatch Logs policy, private versioned S3 bucket for backups, CloudWatch log group/alarms, and Certbot HTTPS (no custom domain attached).
+- IAM role `clouddeploy-ec2-role` attached to the EC2 instance (least-privilege S3 + CloudWatch Logs permissions, no access keys in code).
+- Private versioned S3 bucket `clouddeploy-backups-tarun1sisodia` for MongoDB backup archives.
+- CloudWatch log group `/clouddeploy/app` and alarm `clouddeploy-status-check`.
+- Reboot auto-restart verified on 27 Dec 2026 (`systemctl enable docker` + `restart: unless-stopped`): after rebooting the instance, `uptimeSeconds` reset from `5571` to `45` and `/health` returned `200 ok`.
+- No custom domain is attached, so Certbot HTTPS setup remains in [docs/aws-deployment.md](docs/aws-deployment.md) for domain-backed deployments.
 
 ## Backup and restore
 
@@ -134,7 +135,7 @@ What is **documented** in [docs/aws-deployment.md](docs/aws-deployment.md) (not 
 ./scripts/restore.sh backups/clouddeploy-YYYYMMDD-HHMMSS.archive
 ```
 
-Backup uses `mongodump --archive` with the root user; restore uses `mongorestore --drop --archive`. On AWS the archive is uploaded to the private S3 bucket (see AWS doc). A backup is only trusted after a restore has been tested — the drill in [docs/failure-drill.md](docs/failure-drill.md) does exactly that.
+Backup uses `mongodump --archive` with the root user; restore uses `mongorestore --drop --archive`. On AWS the archive is uploaded to the private S3 bucket `clouddeploy-backups-tarun1sisodia` (see AWS doc). A backup is only trusted after a restore has been tested — the drill in [docs/failure-drill.md](docs/failure-drill.md) does exactly that.
 
 ## Failure drill
 
