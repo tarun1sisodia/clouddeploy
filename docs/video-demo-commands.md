@@ -26,27 +26,58 @@ echo "$TASK"
 ID=$(echo "$TASK" | sed -n 's/.*"_id":"\([^"]*\)".*/\1/p')
 
 ./scripts/backup.sh
+ls -lh backups/
 curl -sf -X DELETE "http://localhost:3000/api/tasks/$ID" && echo ""
 curl -sf http://localhost:3000/api/tasks && echo ""
 ./scripts/restore.sh "$(ls -t backups/*.archive | head -n1)"
 curl -sf http://localhost:3000/api/tasks && echo ""
 ```
 
-## 4. Failure & recovery drill (503 -> 200)
+## 4. Deploy & rollback script demo
+
+```bash
+./scripts/deploy.sh
+cat .deployed-tag
+curl -sf http://127.0.0.1:3000/health && echo ""
+```
+
+## 5. Failure & recovery drill (503 -> 200)
 
 ```bash
 docker compose stop mongo && sleep 2 && curl -s -w "\nHTTP %{http_code}\n" http://localhost:3000/health
 docker compose start mongo && until curl -sf http://localhost:3000/health >/dev/null; do sleep 1; done && curl -s -w "\nHTTP %{http_code}\n" http://localhost:3000/health
 ```
 
-## 5. Live AWS EC2 check
+## 6. Live AWS EC2 & Security Group proof
 
 ```bash
-curl -s http://3.238.35.65/health && echo ""
+# Port 80 via Nginx works
+curl -i -s http://3.238.35.65/health
+echo ""
 curl -s http://3.238.35.65/api/tasks && echo ""
+
+# Port 3000 direct access is blocked by clouddeploy-sg (expected timeout)
+curl --max-time 3 http://3.238.35.65:3000/health || echo "Blocked by Security Group as expected"
 ```
 
-## 6. Postman order (`docs/postman_collection.json`)
+## 7. AWS CLI — S3 backup, IAM role, CloudWatch & SG (on EC2 or configured AWS CLI)
+
+```bash
+# Verify IAM identity (on EC2 this uses clouddeploy-ec2-role without keys)
+aws sts get-caller-identity
+
+# Upload latest backup archive to S3 & list bucket
+ARCHIVE=$(ls -t backups/*.archive | head -n1)
+aws s3 cp "$ARCHIVE" s3://clouddeploy-backups-tarun1sisodia/
+aws s3 ls s3://clouddeploy-backups-tarun1sisodia/
+
+# Inspect CloudWatch log group, alarm & Security Group
+aws logs describe-log-groups --log-group-name-prefix /clouddeploy --region us-east-1
+aws cloudwatch describe-alarms --alarm-names clouddeploy-status-check --region us-east-1
+aws ec2 describe-security-groups --group-names clouddeploy-sg --region us-east-1
+```
+
+## 8. Postman order (`docs/postman_collection.json`)
 
 Folder `1. Localhost (Docker)`:
 1. `0. API index` -> 200
