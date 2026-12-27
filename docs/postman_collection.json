@@ -1,0 +1,12 @@
+{
+  "info": { "name": "CloudDeploy API", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json" },
+  "variable": [{ "key": "baseUrl", "value": "http://localhost:3000" }, { "key": "taskId", "value": "" }],
+  "item": [
+    { "name": "Health", "request": { "method": "GET", "url": "{{baseUrl}}/health" } },
+    { "name": "Create task", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"title\":\"Deploy CloudDeploy\",\"description\":\"First task\",\"status\":\"todo\"}" }, "url": "{{baseUrl}}/api/tasks" } },
+    { "name": "List tasks", "request": { "method": "GET", "url": "{{baseUrl}}/api/tasks" } },
+    { "name": "Get task", "request": { "method": "GET", "url": "{{baseUrl}}/api/tasks/{{taskId}}" } },
+    { "name": "Update task", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"status\":\"done\"}" }, "url": "{{baseUrl}}/api/tasks/{{taskId}}" } },
+    { "name": "Delete task", "request": { "method": "DELETE", "url": "{{baseUrl}}/api/tasks/{{taskId}}" } }
+  ]
+}
